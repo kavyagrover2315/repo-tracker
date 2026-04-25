@@ -1,0 +1,2649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DevTrace — AI Code Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* css */
+
+/* ═══════════════════════════════════════════════════
+   TOKENS — same palette, richer relationships
+═══════════════════════════════════════════════════ */
+:root {
+  --bg:        #060910;
+  --bg2:       #080c12;
+  --surf:      #0c1118;
+  --surf2:     #101820;
+  --surf3:     #141f2a;
+  --line:      #18263a;
+  --line2:     #1f3047;
+  --accent:    #6c63ff;
+  --accent2:   #8b5cf6;
+  --accent-lo: rgba(108,99,255,.08);
+  --accent-md: rgba(108,99,255,.18);
+  --accent-hi: rgba(108,99,255,.35);
+  --green:     #22d3a0;
+  --green-lo:  rgba(34,211,160,.08);
+  --red:       #ff4d6a;
+  --red-lo:    rgba(255,77,106,.08);
+  --yellow:    #fbbf24;
+  --yellow-lo: rgba(251,191,36,.08);
+  --blue:      #38bdf8;
+  --blue-lo:   rgba(56,189,248,.08);
+  --orange:    #fb923c;
+  --text:      #dde6f0;
+  --text2:     #6b8099;
+  --text3:     #334455;
+  --mono:      'IBM Plex Mono', monospace;
+  --sans:      'Space Grotesk', sans-serif;
+  --r-sm:      8px;
+  --r-md:      12px;
+  --r-lg:      16px;
+  --r-xl:      20px;
+  --shadow:    0 4px 24px rgba(0,0,0,.5);
+  --shadow-lg: 0 8px 48px rgba(0,0,0,.7);
+}
+
+/* ═══════════════════════════════════════════════════ RESET */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+body.loading {
+  overflow: hidden;
+  height: 100vh;
+  touch-action: none;
+}
+
+/* ═══════════════════════════════════════════════════
+   NOISE TEXTURE OVERLAY
+═══════════════════════════════════════════════════ */
+body::before {
+  content:'';
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  opacity:.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 128px;
+}
+
+/* ═══════════════════════════════════════════════════
+   PAGE 1 — INPUT SCREEN
+═══════════════════════════════════════════════════ */
+#page-input {
+  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Mesh gradient background */
+.mesh {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 30%, rgba(108,99,255,.12) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 80% 70%, rgba(30,64,175,.10) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 50% 10%, rgba(56,189,248,.05) 0%, transparent 70%);
+}
+
+/* Animated grid */
+.grid-lines {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(108,99,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(108,99,255,.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: gridDrift 20s linear infinite;
+}
+@keyframes gridDrift {
+  0%   { background-position: 0 0; }
+  100% { background-position: 48px 48px; }
+}
+
+/* Floating orbs */
+.orb {
+  position: absolute; border-radius: 50%;
+  filter: blur(100px); pointer-events: none;
+  animation: float 8s ease-in-out infinite;
+}
+.orb1 { width:600px;height:600px;background:rgba(108,99,255,.18);top:-200px;left:-200px;animation-delay:0s; }
+.orb2 { width:500px;height:500px;background:rgba(30,64,175,.14);bottom:-150px;right:-150px;animation-delay:-4s; }
+.orb3 { width:300px;height:300px;background:rgba(34,211,160,.06);top:40%;left:60%;animation-delay:-2s; }
+@keyframes float {
+  0%,100% { transform:translateY(0) scale(1); }
+  50%     { transform:translateY(-30px) scale(1.04); }
+}
+
+/* Input box */
+.input-panel {
+  position: relative; z-index: 2;
+  width: min(580px, 94vw);
+  animation: panelIn .8s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes panelIn {
+  from { opacity:0; transform:translateY(32px) scale(.97); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+
+/* Glassy card */
+.glass-card {
+  background: rgba(12,17,24,.85);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-xl);
+  padding: 44px 48px 40px;
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.04);
+  position: relative; overflow: hidden;
+}
+.glass-card::before {
+  content:'';
+  position:absolute; top:0; left:20%; right:20%; height:1px;
+  background: linear-gradient(90deg, transparent, rgba(108,99,255,.6), transparent);
+}
+
+.brand {
+  display: flex; align-items: center; gap: 11px;
+  margin-bottom: 32px;
+}
+.brand-mark {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 12px; font-weight: 700; color: #fff;
+  box-shadow: 0 4px 16px rgba(108,99,255,.4);
+}
+.brand-name {
+  font-family: var(--sans); font-size: 18px; font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.hero-title {
+  font-family: var(--sans);
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.03em;
+  margin-bottom: 12px;
+}
+.hero-title em { color: var(--accent); font-style: normal; }
+
+.hero-desc {
+  font-size: 14px; color: var(--text2);
+  line-height: 1.7; margin-bottom: 32px;
+}
+
+/* URL input */
+.url-field {
+  display: flex;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  transition: border-color .2s, box-shadow .2s;
+  margin-bottom: 14px;
+}
+.url-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(108,99,255,.15), inset 0 0 0 1px rgba(108,99,255,.1);
+}
+.url-icon {
+  display: flex; align-items: center; padding: 0 16px;
+  color: var(--text3); font-size: 14px;
+}
+#repo-input {
+  flex: 1; background: none; border: none; outline: none;
+  color: var(--text); font-family: var(--mono); font-size: 13px;
+  padding: 15px 0; min-width: 0;
+}
+#repo-input::placeholder { color: var(--text3); }
+#btn-analyze {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; border: none;
+  padding: 0 26px;
+  font-family: var(--mono); font-size: 13px; font-weight: 600;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  transition: opacity .15s, transform .1s;
+  white-space: nowrap;
+  letter-spacing: .02em;
+}
+#btn-analyze:hover { opacity: .9; }
+#btn-analyze:active { transform: scale(.98); }
+#btn-analyze:disabled { opacity: .4; cursor: not-allowed; }
+
+.input-hint {
+  font-size: 11px; color: var(--text3);
+  font-family: var(--mono);
+}
+.input-hint span {
+  color: var(--accent); cursor: pointer;
+  transition: color .15s;
+}
+.input-hint span:hover { color: #fff; }
+
+/* Decorative dots */
+.dots {
+  position: absolute; right: -60px; top: -60px;
+  width: 180px; height: 180px;
+  opacity: .08; pointer-events: none;
+  background-image: radial-gradient(circle, #6c63ff 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* ═══════════════════════════════════════════════════
+   LOADER
+═══════════════════════════════════════════════════ */
+#loader {
+  display: none; position: fixed; inset: 0; z-index: 300;
+  background: rgba(6,9,16,.95);
+  backdrop-filter: blur(12px);
+  flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+}
+#loader.on { display: flex; }
+
+.loader-icon {
+  width: 56px; height: 56px; position: relative;
+}
+.loader-icon::before, .loader-icon::after {
+  content: ''; position: absolute; inset: 0;
+  border-radius: 50%; border: 2px solid transparent;
+}
+.loader-icon::before {
+  border-top-color: var(--accent);
+  animation: spin .9s linear infinite;
+}
+.loader-icon::after {
+  border-bottom-color: rgba(108,99,255,.25);
+  animation: spin 1.5s linear infinite reverse;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+
+.loader-dot {
+  position: absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+#lmsg {
+  font-family: var(--sans); font-size: 14px; color: var(--text2);
+  font-weight: 500; letter-spacing: .01em;
+}
+.prog-track {
+  width: 260px; height: 2px;
+  background: var(--line); border-radius: 99px; overflow: hidden;
+}
+.prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--blue));
+  border-radius: 99px;
+  transition: width .5s cubic-bezier(.4,0,.2,1);
+  width: 0;
+  box-shadow: 0 0 8px rgba(108,99,255,.6);
+}
+
+/* ═══════════════════════════════════════════════════
+   PAGE 2 — REPORT DASHBOARD
+═══════════════════════════════════════════════════ */
+#page-report { display: none !important; visibility: hidden; }
+#page-report.on { display: block !important; visibility: visible; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px;
+  height: 58px;
+  background: rgba(8,12,18,.92);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-md), transparent);
+}
+
+.tbar-left { display:flex; align-items:center; gap:28px; }
+.tbar-brand { display:flex; align-items:center; gap:10px; font-family:var(--sans); font-size:16px; font-weight:700; letter-spacing:-.02em; }
+.tbar-mark {
+  width:30px; height:30px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:10px;font-weight:700;color:#fff;
+  box-shadow:0 2px 10px rgba(108,99,255,.4);
+}
+.tbar-divider { width:1px; height:20px; background:var(--line); }
+.tbar-repo {
+  font-family: var(--mono); font-size: 12px; color: var(--text2);
+  max-width: 300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+
+.tbar-right { display:flex; align-items:center; gap:8px; }
+
+.tbtn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--r-sm);
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  cursor: pointer; transition: all .15s; white-space: nowrap;
+  border: 1px solid var(--line2);
+  background: var(--surf2); color: var(--text2);
+  letter-spacing: .02em;
+}
+.tbtn:hover { border-color: var(--accent); color: var(--accent); background:var(--accent-lo); }
+.tbtn.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-color: transparent; color: #fff;
+  box-shadow: 0 2px 12px rgba(108,99,255,.3);
+}
+.tbtn.primary:hover { opacity:.9; color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); }
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.report-actions .tbtn {
+  min-width: 130px;
+}
+
+/* ── MAIN CONTENT ────────────────────────── */
+.dash {
+  padding: 28px 28px 60px;
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+/* ── REPORT HEADER ───────────────────────── */
+.report-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rh-title-row { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+.rh-title {
+  font-family: var(--sans); font-size: 24px; font-weight: 800;
+  letter-spacing: -.03em;
+}
+.rh-badge {
+  padding: 3px 9px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 5px;
+  font-family: var(--mono); font-size: 9px; font-weight: 700;
+  color: #fff; letter-spacing: .1em;
+  box-shadow: 0 2px 8px rgba(108,99,255,.3);
+}
+.rh-meta {
+  font-family: var(--mono); font-size: 11px; color: var(--text2);
+  display: flex; align-items: center; gap: 8px;
+}
+.rh-meta-dot { width:3px;height:3px;border-radius:50%;background:var(--text3); }
+
+/* ── SECTION LABEL ───────────────────────── */
+.section-label {
+  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  color: var(--text3); letter-spacing: .14em; text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.section-label::after {
+  content:''; flex:1; height:1px; background:var(--line);
+}
+
+/* ── CARD BASE ───────────────────────────── */
+.card {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  position: relative; overflow: hidden;
+  transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+.card:hover {
+  border-color: var(--line2);
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+}
+.card::before {
+  content: ''; position:absolute; top:0; left:0; right:0; height:1px;
+  background: linear-gradient(90deg, transparent, var(--accent-md), transparent);
+  opacity: 0; transition: opacity .2s;
+}
+.card:hover::before { opacity: 1; }
+
+.card-inner { padding: 22px; }
+
+/* Card header */
+.ch {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 18px;
+}
+.ct { font-family:var(--sans); font-size:14px; font-weight:700; letter-spacing:-.01em; }
+.csub { font-size:10px; color:var(--accent); margin-top:3px; font-family:var(--mono); }
+
+.legend { display:flex; align-items:center; gap:14px; padding:10px 0 4px; border-top:1px solid rgba(255,255,255,.05); margin-top:18px; }
+.ld-item { display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:10px; color:var(--text2); text-transform:uppercase; letter-spacing:.12em; }
+.ld-dot { width:8px; height:8px; border-radius:50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+
+/* ── METRIC CARDS ROW ────────────────────── */
+.metrics-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:14px; }
+
+.mcard {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 20px;
+  position: relative; overflow: hidden;
+  transition: border-color .2s, transform .25s, box-shadow .25s;
+  cursor: default;
+  animation: cardIn .5s cubic-bezier(.16,1,.3,1) both;
+}
+.mcard:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(0,0,0,.5);
+}
+@keyframes cardIn {
+  from { opacity:0; transform:translateY(16px) scale(.98); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+
+/* Accent left border */
+.mcard::after {
+  content:''; position:absolute; top:16%; left:0; bottom:16%;
+  width:2px; border-radius:0 2px 2px 0;
+  transition: opacity .2s;
+}
+.mcard.c-green::after { background:var(--green); opacity:.7; }
+.mcard.c-red::after   { background:var(--red);   opacity:.7; }
+.mcard.c-blue::after  { background:var(--blue);  opacity:.7; }
+.mcard.c-yellow::after{ background:var(--yellow);opacity:.7; }
+
+/* Background glow */
+.mcard.c-green { background:linear-gradient(135deg,rgba(34,211,160,.04) 0%,var(--surf) 60%); }
+.mcard.c-red   { background:linear-gradient(135deg,rgba(255,77,106,.04) 0%,var(--surf) 60%); }
+.mcard.c-blue  { background:linear-gradient(135deg,rgba(56,189,248,.04) 0%,var(--surf) 60%); }
+.mcard.c-yellow{ background:linear-gradient(135deg,rgba(251,191,36,.04) 0%,var(--surf) 60%); }
+
+.mcard-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.mcard-icon {
+  width:34px; height:34px;
+  background:var(--surf2); border:1px solid var(--line);
+  border-radius:9px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px;
+}
+.delta {
+  font-family: var(--mono); font-size:10px; font-weight:500;
+  padding:3px 9px; border-radius:100px;
+}
+.d-up   { background:rgba(34,211,160,.1);  color:var(--green); border:1px solid rgba(34,211,160,.2); }
+.d-down { background:rgba(255,77,106,.1);  color:var(--red);   border:1px solid rgba(255,77,106,.2); }
+.d-neu  { background:rgba(56,189,248,.1);  color:var(--blue);  border:1px solid rgba(56,189,248,.2); }
+
+.mcard-label { font-size:11px; color:var(--text2); margin-bottom:8px; font-weight:500; }
+.mcard-val {
+  font-family: var(--sans); font-size:46px; font-weight:800;
+  line-height:1; letter-spacing:-.04em;
+}
+.mcard-val.g{color:var(--green)} .mcard-val.r{color:var(--red)}
+.mcard-val.b{color:var(--blue)}  .mcard-val.y{color:var(--yellow)}
+.mcard-sub { font-size:11px; color:var(--text2); margin-top:6px; font-family:var(--mono); }
+
+/* ── SECONDARY METRICS ───────────────────── */
+.secondary-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:24px; }
+.scard {
+  background:var(--surf); border:1px solid var(--line);
+  border-radius:var(--r-md); padding:16px 18px;
+  display:flex; align-items:center; gap:14px;
+  animation: cardIn .5s cubic-bezier(.16,1,.3,1) both;
+}
+.scard-icon {
+  width:38px; height:38px; border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px; flex-shrink:0;
+}
+.scard-icon.blue   { background:var(--blue-lo);   border:1px solid rgba(56,189,248,.15); }
+.scard-icon.orange { background:rgba(251,146,60,.08); border:1px solid rgba(251,146,60,.15); }
+.scard-icon.red    { background:var(--red-lo);    border:1px solid rgba(255,77,106,.15); }
+.scard-icon.muted  { background:var(--surf3); border:1px solid var(--line); }
+.scard-label { font-size:10px; color:var(--text2); margin-bottom:3px; font-family:var(--mono); }
+.scard-val { font-family:var(--sans); font-size:20px; font-weight:800; letter-spacing:-.02em; }
+.scard-val.b{color:var(--blue)} .scard-val.o{color:var(--orange)}
+.scard-val.r{color:var(--red)}  .scard-val.m{color:var(--text2)}
+
+/* ── TWO-COL LAYOUTS ─────────────────────── */
+.cols-7-5 { display:grid; grid-template-columns:1fr 380px; gap:14px; margin-bottom:14px; }
+.cols-1-1 { display:grid; grid-template-columns:1fr 380px; gap:14px; margin-bottom:24px; }
+
+/* Chart wrappers */
+.cw, .cw-sm {
+  position:relative;
+  background: linear-gradient(180deg, rgba(20,28,45,.95), rgba(10,14,21,.95));
+  border-radius: 24px;
+  padding: 16px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 18px 60px rgba(0,0,0,.12);
+}
+.cw { height:260px; }
+.cw-sm { height:180px; }
+.cw canvas, .cw-sm canvas { display:block; width:100% !important; height:100% !important; }
+
+/* Language bar */
+.lang-bar { display:flex; height:4px; border-radius:99px; overflow:hidden; gap:2px; margin-top:14px; }
+.lb-seg { border-radius:99px; transition:flex .6s cubic-bezier(.4,0,.2,1); }
+.lang-key { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.lk-item { display:flex; align-items:center; gap:5px; font-size:10px; color:var(--text2); font-family:var(--mono); }
+.lk-dot { width:6px;height:6px;border-radius:50%; }
+
+/* Health stats */
+.hstats { display:flex; flex-direction:column; gap:0; margin-top:16px; }
+.hstat {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:11px 0;
+  border-bottom:1px solid var(--line);
+  font-size:12px;
+}
+.hstat:last-child { border-bottom:none; }
+.hstat-label { color:var(--text2); font-weight:500; }
+.hstat-val { font-family:var(--mono); font-weight:600; font-size:13px; }
+.hv-y{color:var(--yellow)} .hv-o{color:var(--orange)} .hv-g{color:var(--green)}
+
+/* ── DEP VULN BANNER ─────────────────────── */
+#dep-banner {
+  display:none;
+  background:linear-gradient(135deg,rgba(255,77,106,.06),rgba(255,77,106,.02));
+  border:1px solid rgba(255,77,106,.22);
+  border-radius:var(--r-md);
+  padding:16px 20px;
+  margin-bottom:14px;
+  align-items:center; justify-content:space-between;
+  animation: cardIn .4s ease both;
+}
+.dep-left { display:flex; align-items:center; gap:14px; }
+.dep-icon {
+  width:36px; height:36px;
+  background:var(--red-lo); border:1px solid rgba(255,77,106,.2);
+  border-radius:9px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px;
+}
+.dep-title { font-family:var(--sans); font-size:13px; font-weight:700; color:var(--red); }
+.dep-sub { font-size:11px; color:var(--text2); margin-top:2px; font-family:var(--mono); }
+.dep-commit { font-family:var(--mono); font-size:10px; color:var(--text3); }
+
+/* ── INSIGHTS ────────────────────────────── */
+.insights-head {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:18px;
+}
+.crit-pill {
+  font-family:var(--mono); font-size:10px;
+  color:var(--red); background:var(--red-lo);
+  border:1px solid rgba(255,77,106,.2);
+  padding:4px 10px; border-radius:100px;
+}
+
+.icard {
+  border:1px solid var(--line); border-radius:var(--r-md);
+  padding:15px; margin-bottom:10px; cursor:pointer;
+  transition:all .18s; position:relative; overflow:hidden;
+}
+.icard::before {
+  content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+  border-radius:0 2px 2px 0; opacity:0; transition:opacity .2s;
+}
+.icard.sHIGH::before   { background:var(--red);    opacity:1; }
+.icard.sMEDIUM::before { background:var(--yellow); opacity:1; }
+.icard.sLOW::before    { background:var(--blue);   opacity:1; }
+.icard:hover { border-color:var(--line2); background:var(--surf2); }
+.icard.open  { border-color:var(--accent); background:var(--surf2); }
+.icard.open::before { background:var(--accent); opacity:1; }
+
+.itop { display:flex; align-items:center; gap:7px; margin-bottom:8px; }
+.sev {
+  font-family:var(--mono); font-size:9px; font-weight:700;
+  padding:3px 7px; border-radius:4px; letter-spacing:.08em;
+}
+.sev.HIGH   { background:rgba(255,77,106,.12); color:var(--red);   border:1px solid rgba(255,77,106,.2); }
+.sev.MEDIUM { background:rgba(251,191,36,.12); color:var(--yellow);border:1px solid rgba(251,191,36,.2); }
+.sev.LOW    { background:rgba(56,189,248,.12); color:var(--blue);  border:1px solid rgba(56,189,248,.2); }
+.cat-tag {
+  font-family:var(--mono); font-size:9px; color:var(--text3);
+  letter-spacing:.07em; text-transform:uppercase;
+}
+.ichev { margin-left:auto; color:var(--text3); font-size:14px; transition:transform .2s; }
+.icard.open .ichev { transform:rotate(90deg); }
+
+.ititle { font-family:var(--sans); font-size:13px; font-weight:700; margin-bottom:5px; letter-spacing:-.01em; }
+.idesc { font-size:12px; color:var(--text2); line-height:1.6; }
+.ifoot {
+  display:flex; align-items:center; gap:14px;
+  margin-top:10px; font-size:10px; color:var(--text3); font-family:var(--mono);
+}
+.aifix-badge {
+  display:flex; align-items:center; gap:4px;
+  color:var(--accent); font-size:10px;
+}
+
+.iex {
+  display:none; margin-top:12px; padding-top:12px;
+  border-top:1px solid var(--line);
+}
+.icard.open .iex { display:block; }
+.fix-label {
+  font-family:var(--mono); font-size:9px; color:var(--accent);
+  text-transform:uppercase; letter-spacing:.1em; margin-bottom:8px;
+  display:flex; align-items:center; gap:6px;
+}
+.fix-label::after { content:''; flex:1; height:1px; background:rgba(108,99,255,.2); }
+.fix-code {
+  background:var(--bg); border:1px solid var(--line);
+  border-radius:var(--r-sm); padding:10px 13px;
+  font-family:var(--mono); font-size:11px; color:var(--green);
+  white-space:pre-wrap; line-height:1.65;
+  max-height:120px; overflow-y:auto;
+}
+
+/* ── ARCHITECTURE ────────────────────────── */
+.arch-viz {
+  height:180px;
+  background:var(--bg); border:1px solid var(--line);
+  border-radius:var(--r-md); overflow:hidden;
+  margin-bottom:14px; position:relative;
+}
+.arch-viz canvas { width:100%; height:100%; }
+
+.arch-summary {
+  background:var(--bg2); border:1px solid var(--line);
+  border-radius:var(--r-sm); padding:11px 13px;
+  margin-bottom:14px;
+}
+.arch-sum-label {
+  font-family:var(--mono); font-size:9px; color:var(--text3);
+  letter-spacing:.12em; text-transform:uppercase; margin-bottom:4px;
+}
+.arch-sum-text { font-size:12px; color:var(--text2); line-height:1.55; }
+
+.arch-stats { display:flex; flex-direction:column; gap:0; }
+.arch-stat {
+  display:flex; align-items:center; gap:12px;
+  padding:10px 0; border-bottom:1px solid var(--line);
+}
+.arch-stat:last-child { border-bottom:none; }
+.abar { width:2px; height:28px; border-radius:2px; flex-shrink:0; }
+.abar.p{background:var(--accent)} .abar.y{background:var(--yellow)}
+.abar.b{background:var(--blue)}   .abar.g{background:var(--green)}
+.aname { font-family:var(--mono); font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--text2); }
+.aval  { font-size:11px; color:var(--text); margin-top:2px; }
+
+/* ── TOAST ───────────────────────────────── */
+#toast {
+  display:none; position:fixed; bottom:24px; right:24px; z-index:500;
+  padding:12px 18px; border-radius:var(--r-md);
+  font-size:12px; font-family:var(--mono);
+  max-width:380px;
+  box-shadow: var(--shadow-lg);
+}
+#toast.on { display:block; animation:cardIn .3s ease; }
+#toast.err { background:rgba(255,77,106,.1); border:1px solid rgba(255,77,106,.3); color:var(--red); }
+#toast.ok  { background:rgba(34,211,160,.1); border:1px solid rgba(34,211,160,.3); color:var(--green); }
+
+/* ── ANIMATIONS ──────────────────────────── */
+.fade-in { animation: cardIn .5s cubic-bezier(.16,1,.3,1) both; }
+.fade-in-1 { animation-delay:.05s; }
+.fade-in-2 { animation-delay:.10s; }
+.fade-in-3 { animation-delay:.15s; }
+.fade-in-4 { animation-delay:.20s; }
+.fade-in-5 { animation-delay:.25s; }
+.fade-in-6 { animation-delay:.30s; }
+.fade-in-7 { animation-delay:.35s; }
+.fade-in-8 { animation-delay:.40s; }
+
+
+/* ── Test Coverage Panel ─── */
+.cov-bar-wrap { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+.cov-row { display:flex; align-items:center; gap:10px; font-size:11px; }
+.cov-label { width:140px; color:var(--text2); font-family:var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex-shrink:0; }
+.cov-track { flex:1; height:5px; background:var(--line); border-radius:3px; overflow:hidden; }
+.cov-fill  { height:100%; border-radius:3px; transition:width .7s ease; }
+.cov-pct   { width:36px; text-align:right; font-family:var(--mono); font-weight:600; }
+
+/* ── Author Accountability Table ─── */
+.author-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+.author-row:last-child { border-bottom:none; }
+.author-avatar { width:28px;height:28px;border-radius:50%;background:var(--accent-md);border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent);flex-shrink:0; }
+.author-name { font-size:12px;font-weight:600;flex:1; }
+.author-stat { font-family:var(--mono);font-size:10px;color:var(--text2); }
+.author-high { color:var(--red);font-weight:700; }
+
+/* ── Git Hotspot ─── */
+.hotspot-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); font-size:11px; }
+.hotspot-row:last-child { border-bottom:none; }
+.hotspot-file { font-family:var(--mono); color:var(--text2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.hotspot-count { font-family:var(--mono); font-size:12px; font-weight:700; color:var(--orange); margin-left:10px; flex-shrink:0; }
+
+/* ── Incremental badge ─── */
+.inc-badge { display:inline-flex; align-items:center; gap:5px; background:rgba(34,211,160,.08); border:1px solid rgba(34,211,160,.2); color:var(--green); border-radius:6px; padding:3px 9px; font-family:var(--mono); font-size:9px; font-weight:600; }
+
+/* ── JS Issues ─── */
+.js-issue { background:var(--surf2); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; cursor:pointer; }
+.js-issue:hover { border-color:var(--line2); }
+.js-tag { font-family:var(--mono); font-size:9px; background:rgba(56,189,248,.1); color:var(--blue); border:1px solid rgba(56,189,248,.2); padding:2px 6px; border-radius:4px; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:4px; height:4px; }
+::-webkit-scrollbar-track { background:var(--surf); }
+::-webkit-scrollbar-thumb { background:var(--line2); border-radius:2px; }
+::-webkit-scrollbar-thumb:hover { background:var(--accent); }
+
+/* ── RESPONSIVE ──────────────────────────── */
+@media(max-width:1200px) {
+  .metrics-row { grid-template-columns:repeat(2,1fr); }
+  .secondary-row { grid-template-columns:repeat(2,1fr); }
+  .cols-7-5, .cols-1-1 { grid-template-columns:1fr; }
+}
+@media(max-width:640px) {
+  .metrics-row { grid-template-columns:1fr 1fr; }
+  .secondary-row { grid-template-columns:1fr 1fr; }
+  .dash { padding:16px 14px; }
+  .topbar { padding:0 16px; }
+  .glass-card { padding:28px 22px; }
+  .tbar-repo { display:none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════
+     PAGE 1 — INPUT
+════════════════════════════════ -->
+<div id="page-input">
+  <div class="grid-lines"></div>
+  <div class="mesh"></div>
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <div class="input-panel">
+    <div class="glass-card">
+      <div class="dots"></div>
+
+      <div class="brand">
+        <div class="brand-mark">DT</div>
+        <div class="brand-name">DevTrace</div>
+      </div>
+
+      <h1 class="hero-title">
+        Turn Any Repo Into<br>
+        <em>AI Intelligence</em>
+      </h1>
+      <p class="hero-desc">
+        Ingest a GitHub repo, `owner/repo`, or local repository path. DevTrace runs
+        code analysis, ML risk modeling, and AI fix generation, then builds an executive dashboard.
+      </p>
+
+      <div class="url-field">
+        <div class="url-icon">⌥</div>
+        <input id="repo-input" type="text"
+          placeholder="github.com/org/repo or C:\path\to\repo"
+          autocomplete="off" spellcheck="false"/>
+        <button id="btn-analyze" onclick="startAnalysis()">
+          Analyze →
+        </button>
+      </div>
+
+      <div class="input-hint">
+        Try:&nbsp;
+        <span onclick="fillExample('github.com/tiangolo/fastapi')">github.com/tiangolo/fastapi</span>
+        &nbsp;·&nbsp;
+        <span onclick="fillExample('github.com/pallets/flask')">github.com/pallets/flask</span>
+        &nbsp;·&nbsp;
+        <span onclick="fillExample('C:\\Users\\Pranav\\OneDrive\\Desktop\\Devtrace 2\\devtrace_final')">local repo path</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     LOADER
+════════════════════════════════ -->
+<div id="loader">
+  <div class="loader-icon"><div class="loader-dot"></div></div>
+  <div id="lmsg">Initializing...</div>
+  <div class="prog-track"><div class="prog-fill" id="pfill"></div></div>
+</div>
+
+<!-- ═══════════════════════════════
+     PAGE 2 — DASHBOARD
+════════════════════════════════ -->
+<div id="page-report" style="display:none;">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="tbar-left">
+      <div class="tbar-brand">
+        <div class="tbar-mark">DT</div>
+        DevTrace
+      </div>
+      <div class="tbar-divider"></div>
+      <div class="tbar-repo" id="tbar-repo">—</div>
+    </div>
+    <div class="tbar-right">
+      <div id="backend-status" style="padding:0 12px;font-family:var(--mono);font-size:11px;color:var(--text2);border:1px solid rgba(255,255,255,.08);border-radius:999px;height:30px;display:flex;align-items:center;justify-content:center;margin-right:10px;white-space:nowrap;">
+        Backend: checking...
+      </div>
+      <!-- Phase 3: Auth -->
+      <button class="tbtn" id="btn-login" onclick="loginWithGitHub()" style="display:none;gap:6px">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        Sign in with GitHub
+      </button>
+      <div id="user-area" style="display:none;align-items:center;gap:8px">
+        <img id="user-avatar" width="24" height="24" style="border-radius:50%;border:1px solid var(--line)"/>
+        <span id="user-name" style="font-family:var(--mono);font-size:11px;color:var(--text2)"></span>
+        <button class="tbtn" onclick="logout()" style="padding:5px 10px;font-size:10px">Sign out</button>
+      </div>
+      <div style="width:1px;height:20px;background:var(--line)"></div>
+      <button class="tbtn" onclick="switchTab('input')">← New Analysis</button>
+      <button class="tbtn" onclick="switchTab('history')">📈 History</button>
+      <button class="tbtn" onclick="switchTab('report')">📊 Dashboard</button>
+      <button class="tbtn" onclick="exportJSON()">⬇ JSON</button>
+      <button class="tbtn" onclick="exportHTML()">⬇ HTML</button>
+      <button class="tbtn" onclick="exportPDF()">⬇ PDF</button>
+      <button class="tbtn primary" onclick="applyFixes()">⚡ Auto-fix</button>
+    </div>
+  </div>
+
+
+  <!-- Tab navigation (hidden, switched programmatically) -->
+  <div id="tab-history" style="display:none;padding:28px;max-width:1480px;margin:0 auto">
+    <div style="font-family:var(--sans);font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px">Analysis History</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:24px;font-family:var(--mono)">All previous analyses for this repository</div>
+
+    <!-- Trend chart -->
+    <div class="card fade-in" style="margin-bottom:20px">
+      <div class="card-inner">
+        <div class="ch"><div class="ct">Quality Trend Over Time</div></div>
+        <div style="height:240px;position:relative"><canvas id="trend-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- History table -->
+    <div class="card fade-in">
+      <div class="card-inner">
+        <div class="ch"><div class="ct">Previous Runs</div></div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr style="border-bottom:1px solid var(--line)">
+                <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase">DATE</th>
+                <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase">COMMIT</th>
+                <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase">QUALITY</th>
+                <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase">SECURITY</th>
+                <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase">DEBT</th>
+                <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="hist-body">
+              <tr><td colspan="6" style="text-align:center;color:var(--text2);padding:24px;font-size:12px">Run an analysis first to see history</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-report">
+  <div class="dash" id="report-placeholder" style="padding:100px;text-align:center;color:var(--text2);font-size:18px;">
+    No analysis report available. Run an analysis first.
+  </div>
+  <div class="dash" id="report-content" style="display:none;">
+
+    <!-- Report header -->
+    <div class="report-header">
+      <div>
+        <div class="rh-title-row">
+          <div class="rh-title">Analysis Report</div>
+          <span class="rh-badge">LATEST</span>
+        </div>
+        <div class="rh-meta">
+          <span id="rmeta-repo"></span>
+          <div class="rh-meta-dot"></div>
+          <span id="rmeta-files"></span>
+          <div class="rh-meta-dot"></div>
+          <span id="rmeta-loc"></span>
+          <div class="rh-meta-dot"></div>
+          <span id="rmeta-time"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Executive Summary</div>
+    <div class="grid-2" style="margin-bottom:22px">
+      <div class="card fade-in" style="animation-delay:.02s">
+        <div class="card-inner">
+          <div class="ch">
+            <div class="ct">AI Briefing</div>
+            <div class="cs" id="exec-source">REMOTE REPO</div>
+          </div>
+          <div style="font-size:14px;line-height:1.8;color:var(--text2);margin-bottom:16px" id="exec-summary"></div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+            <div style="padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)">
+              <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">Risk Outlook</div>
+              <div style="font-size:14px;font-weight:700;color:var(--text)" id="exec-risk">—</div>
+            </div>
+            <div style="padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)">
+              <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">Primary Focus</div>
+              <div style="font-size:14px;font-weight:700;color:var(--text)" id="exec-focus">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card fade-in" style="animation-delay:.06s">
+        <div class="card-inner">
+          <div class="ch">
+            <div class="ct">90-Minute Action Plan</div>
+            <div class="cs">AI PRIORITIZED</div>
+          </div>
+          <div id="exec-roadmap" style="display:grid;gap:10px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">AI Suggestions</div>
+    <div id="ai-suggestion-panel" class="ai-suggestion-grid">
+      <div class="suggest-card card fade-in" style="animation-delay:.04s">
+        <div class="card-inner">
+          <div class="suggest-card-title">Top AI Recommendations</div>
+          <div class="suggest-card-hint">AI-generated fix guidance is surfaced here for the most critical issues.</div>
+          <div id="ai-suggestions">Run an analysis to preview AI suggestions.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary metric cards -->
+    <div class="section-label">Core Metrics</div>
+    <div class="metrics-row">
+      <div class="mcard c-green fade-in fade-in-1" style="animation-delay:.05s">
+        <div class="mcard-top">
+          <div class="mcard-icon">◎</div>
+          <div class="delta d-up" id="dq">+4.2%</div>
+        </div>
+        <div class="mcard-label">Quality Score</div>
+        <div class="mcard-val g" id="vq">—</div>
+        <div class="mcard-sub" id="sq"></div>
+      </div>
+      <div class="mcard c-red fade-in" style="animation-delay:.10s">
+        <div class="mcard-top">
+          <div class="mcard-icon">⚠</div>
+          <div class="delta d-down" id="ds">—</div>
+        </div>
+        <div class="mcard-label">Security Risks</div>
+        <div class="mcard-val r" id="vs">—</div>
+        <div class="mcard-sub" id="ss"></div>
+      </div>
+      <div class="mcard c-blue fade-in" style="animation-delay:.15s">
+        <div class="mcard-top">
+          <div class="mcard-icon">&lt;/&gt;</div>
+          <div class="delta d-neu" id="dm">Stable</div>
+        </div>
+        <div class="mcard-label">Maintainability</div>
+        <div class="mcard-val b" id="vm">—</div>
+        <div class="mcard-sub" id="sm"></div>
+      </div>
+      <div class="mcard c-yellow fade-in" style="animation-delay:.20s">
+        <div class="mcard-top">
+          <div class="mcard-icon">∿</div>
+          <div class="delta d-up" id="dd">—</div>
+        </div>
+        <div class="mcard-label">Est. Tech Debt</div>
+        <div class="mcard-val y" id="vd">—</div>
+        <div class="mcard-sub" id="sd"></div>
+      </div>
+    </div>
+
+    <!-- Secondary stat cards -->
+    <div class="section-label" style="margin-top:20px">Code Statistics</div>
+    <div class="secondary-row">
+      <div class="scard fade-in" style="animation-delay:.22s">
+        <div class="scard-icon blue">📏</div>
+        <div>
+          <div class="scard-label">Avg Function Length</div>
+          <div class="scard-val b" id="v-avgfn">—</div>
+        </div>
+      </div>
+      <div class="scard fade-in" style="animation-delay:.24s">
+        <div class="scard-icon orange">🌀</div>
+        <div>
+          <div class="scard-label">Code Smells</div>
+          <div class="scard-val o" id="v-smells">—</div>
+        </div>
+      </div>
+      <div class="scard fade-in" style="animation-delay:.26s">
+        <div class="scard-icon red">🧬</div>
+        <div>
+          <div class="scard-label">God Classes</div>
+          <div class="scard-val r" id="v-godclass">—</div>
+        </div>
+      </div>
+      <div class="scard fade-in" style="animation-delay:.28s">
+        <div class="scard-icon muted">💀</div>
+        <div>
+          <div class="scard-label">Dead Code</div>
+          <div class="scard-val m" id="v-dead">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dep vuln banner -->
+    <div id="dep-banner">
+      <div class="dep-left">
+        <div class="dep-icon">🔴</div>
+        <div>
+          <div class="dep-title" id="dep-title">Vulnerable Dependencies Detected</div>
+          <div class="dep-sub" id="dep-sub">Check Actionable Insights for details and upgrade paths</div>
+        </div>
+      </div>
+      <div class="dep-commit" id="commit-badge"></div>
+    </div>
+
+    <!-- Complexity + health trend -->
+    <div class="section-label">Analysis</div>
+    <div class="cols-7-5">
+      <div class="card fade-in" style="animation-delay:.30s">
+        <div class="card-inner">
+          <div class="ch">
+            <div>
+              <div class="ct">Complexity Heatmap</div>
+            </div>
+            <div class="legend">
+              <div class="ld-item"><div class="ld-dot" style="background:linear-gradient(90deg, #6c63ff, #8b5cf6, #38bdf8, #22d3a0)"></div>Complexity Score</div>
+              <div class="ld-item"><div class="ld-dot" style="background:linear-gradient(90deg, #ff4d6a, #fb923c, #fbbf24)"></div>Issues Count</div>
+            </div>
+          </div>
+          <div class="cw"><canvas id="cChart"></canvas></div>
+          <div class="lang-bar" id="lbar"></div>
+          <div class="lang-key" id="lkey"></div>
+        </div>
+      </div>
+
+      <div class="card fade-in" style="animation-delay:.34s">
+        <div class="card-inner">
+          <div class="ch">
+            <div>
+              <div class="ct">Code Health Trend</div>
+              <div class="csub" id="cc-count">Analyzing last 6 commits</div>
+            </div>
+          </div>
+          <div class="cw-sm"><canvas id="tChart"></canvas></div>
+          <div class="hstats">
+            <div class="hstat">
+              <span class="hstat-label">Cyclomatic Complexity</span>
+              <span class="hstat-val hv-y" id="vcyclo">—</span>
+            </div>
+            <div class="hstat">
+              <span class="hstat-label">Duplication Rate</span>
+              <span class="hstat-val hv-o" id="vdup">—</span>
+            </div>
+            <div class="hstat">
+              <span class="hstat-label">Documentation Coverage</span>
+              <span class="hstat-val hv-g" id="vdoc">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Insights + Architecture -->
+    <div class="section-label">Findings</div>
+    <div class="cols-1-1">
+      <div class="card fade-in" style="animation-delay:.38s">
+        <div class="card-inner">
+          <div class="insights-head">
+            <div class="ct">Actionable Insights</div>
+            <div class="crit-pill" id="cpill">0 critical items found</div>
+          </div>
+          <div id="ilist"></div>
+        </div>
+      </div>
+
+      <div class="card fade-in" style="animation-delay:.42s">
+        <div class="card-inner">
+          <div class="ch">
+            <div class="ct">System Architecture</div>
+            <span style="font-size:10px;color:var(--accent);cursor:pointer;font-family:var(--mono)">Full Map ↗</span>
+          </div>
+          <div class="arch-viz"><canvas id="archc"></canvas></div>
+          <div class="arch-summary">
+            <div class="arch-sum-label">Architecture Summary</div>
+            <div class="arch-sum-text" id="archsum">—</div>
+          </div>
+          <div class="arch-stats">
+            <div class="arch-stat">
+              <div class="abar p"></div>
+              <div><div class="aname">Domain-Driven</div><div class="aval" id="adomain">—</div></div>
+            </div>
+            <div class="arch-stat">
+              <div class="abar y"></div>
+              <div><div class="aname">Circular Deps</div><div class="aval" id="acircs">—</div></div>
+            </div>
+            <div class="arch-stat">
+              <div class="abar b"></div>
+              <div><div class="aname">Coupling Score</div><div class="aval" id="acoupling">—</div></div>
+            </div>
+            <div class="arch-stat">
+              <div class="abar g"></div>
+              <div><div class="aname">Cohesion Score</div><div class="aval" id="acohesion">—</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+
+    <!-- ══ JS/TS Issues + Test Coverage ══ -->
+    <div class="section-label" style="margin-top:24px">JS / TS · Test Coverage</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px" id="panel-js-cov">
+
+      <!-- JS/TS Issues -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch">
+            <div class="ct">JavaScript / TypeScript Issues</div>
+            <div style="font-size:10px;color:var(--text3);font-family:var(--mono)">25 ESLint-style rules</div>
+          </div>
+          <div id="js-issue-list"></div>
+        </div>
+      </div>
+
+      <!-- Test Coverage -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch">
+            <div>
+              <div class="ct">Test Coverage Estimate</div>
+              <div class="csub" id="cov-framework">—</div>
+            </div>
+            <div style="font-family:var(--sans);font-size:28px;font-weight:800;color:var(--green)" id="cov-overall">—%</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">
+            <div style="background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:18px;font-weight:800;color:var(--blue)" id="cov-tested">—</div>
+              <div style="font-size:9px;color:var(--text2);font-family:var(--mono);margin-top:2px">tested</div>
+            </div>
+            <div style="background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:18px;font-weight:800;color:var(--red)" id="cov-untested">—</div>
+              <div style="font-size:9px;color:var(--text2);font-family:var(--mono);margin-top:2px">untested</div>
+            </div>
+            <div style="background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:18px;font-weight:800;color:var(--yellow)" id="cov-tests">—</div>
+              <div style="font-size:9px;color:var(--text2);font-family:var(--mono);margin-top:2px">tests found</div>
+            </div>
+          </div>
+          <div style="font-size:10px;color:var(--text2);margin-bottom:8px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em">Uncovered High-Risk Modules</div>
+          <div class="cov-bar-wrap" id="cov-modules"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ Git Blame · Hotspots ══ -->
+    <div class="section-label" style="margin-top:4px">Git Intelligence</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px" id="panel-git">
+
+      <!-- Author Accountability -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch">
+            <div class="ct">Author Accountability</div>
+            <div style="font-size:10px;color:var(--text3);font-family:var(--mono)">who introduced issues</div>
+          </div>
+          <div id="author-list"></div>
+        </div>
+      </div>
+
+      <!-- Churn Hotspots -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch">
+            <div class="ct">Change Hotspots</div>
+            <div style="font-size:10px;color:var(--text3);font-family:var(--mono)">high-churn files</div>
+          </div>
+          <div id="hotspot-list"></div>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px" id="inc-stats-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ML Engine Section -->
+    <div class="section-label" style="margin-top:24px">AI / ML Analysis</div>
+
+    <!-- ML Summary bar -->
+    <div id="ml-summary-bar" style="display:none;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px">
+      <div class="card fade-in" style="padding:0">
+        <div class="card-inner" style="padding:16px">
+          <div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:6px">🧬 Clone Pairs</div>
+          <div style="font-family:var(--sans);font-size:28px;font-weight:800;color:var(--orange)" id="ml-clones">—</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:3px;font-family:var(--mono)">semantic duplicates</div>
+        </div>
+      </div>
+      <div class="card fade-in" style="padding:0">
+        <div class="card-inner" style="padding:16px">
+          <div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:6px">🐛 High Bug Risk</div>
+          <div style="font-family:var(--sans);font-size:28px;font-weight:800;color:var(--red)" id="ml-bugs">—</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:3px;font-family:var(--mono)">ML-flagged functions</div>
+        </div>
+      </div>
+      <div class="card fade-in" style="padding:0">
+        <div class="card-inner" style="padding:16px">
+          <div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:6px">🔍 Missing Types</div>
+          <div style="font-family:var(--sans);font-size:28px;font-weight:800;color:var(--yellow)" id="ml-types">—</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:3px;font-family:var(--mono)">untyped functions</div>
+        </div>
+      </div>
+      <div class="card fade-in" style="padding:0">
+        <div class="card-inner" style="padding:16px">
+          <div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:6px">📝 Docstrings Gen</div>
+          <div style="font-family:var(--sans);font-size:28px;font-weight:800;color:var(--green)" id="ml-docs">—</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:3px;font-family:var(--mono)">auto-generated</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ML details: Bug Risk + Clone Pairs -->
+    <div id="ml-detail-panel" style="display:none;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+
+      <!-- Bug Risk list -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch"><div class="ct">Bug Risk Predictions</div><div style="font-size:10px;color:var(--text3);font-family:var(--mono)">ML Model 2</div></div>
+          <div id="ml-bug-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+      </div>
+
+      <!-- Clone pairs list -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch"><div class="ct">Semantic Clone Detection</div><div style="font-size:10px;color:var(--text3);font-family:var(--mono)">ML Model 1</div></div>
+          <div id="ml-clone-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NL Code Search + Docstrings -->
+    <div id="ml-search-panel" style="display:none;grid-template-columns:1fr 380px;gap:14px;margin-bottom:24px">
+
+      <!-- NL Code Search -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch"><div class="ct">Natural Language Code Search</div><div style="font-size:10px;color:var(--text3);font-family:var(--mono)">ML Model 7</div></div>
+          <div style="display:flex;gap:8px;margin-bottom:14px">
+            <input id="nl-search-input" placeholder="e.g. authentication functions, database queries..."
+              style="flex:1;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:10px 14px;color:var(--text);font-family:var(--mono);font-size:12px;outline:none"
+              onkeydown="if(event.key==='Enter') nlSearch()"/>
+            <button class="tbtn primary" onclick="nlSearch()" style="white-space:nowrap">Search →</button>
+          </div>
+          <div id="nl-results" style="display:flex;flex-direction:column;gap:6px">
+            <div style="font-size:11px;color:var(--text3);font-family:var(--mono)">Search across all indexed functions</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generated docstrings -->
+      <div class="card fade-in">
+        <div class="card-inner">
+          <div class="ch"><div class="ct">Generated Docstrings</div><div style="font-size:10px;color:var(--text3);font-family:var(--mono)">ML Model 4</div></div>
+          <div id="ml-docstring-list" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Models used badge row -->
+    <div id="ml-models-bar" style="display:none;flex-wrap:wrap;gap:6px;margin-bottom:24px">
+      <span style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-right:4px">Models active:</span>
+    </div>
+  </div><!-- /dash -->
+  </div><!-- /tab-report -->
+</div><!-- /page-report -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════════ JS ═ -->
+<script>
+const API = window.location.origin + '/api/v1';
+let CC, TC, reportData, lastRunId;
+const LC = ['#6c63ff','#38bdf8','#22d3a0','#fbbf24','#fb923c','#f472b6','#a78bfa','#34d399'];
+const MSGS = [
+  'Cloning repository...','Reading source files...',
+  'Analyzing code quality...','Scanning security vulnerabilities...',
+  'Detecting performance issues...','Building architecture graph...',
+  'Generating AI fixes...','Compiling final report...'
+];
+
+const repoInput = document.getElementById('repo-input');
+if (repoInput) {
+  repoInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') startAnalysis();
+  });
+}
+
+function fillExample(url) {
+  const inp = document.getElementById('repo-input');
+  if (inp) {
+    inp.value = url;
+    inp.focus();
+  }
+}
+
+function poll(id) {
+  const iv = setInterval(async () => {
+    try {
+      const res = await fetch(`${API}/analyze/${id}`);
+      const d = await res.json();
+      const p = d.progress || 0;
+      const pfill = document.getElementById('pfill');
+      const lmsg = document.getElementById('lmsg');
+      if (pfill) pfill.style.width = p + '%';
+      if (lmsg) lmsg.textContent = MSGS[Math.min(Math.floor(p / 13), MSGS.length - 1)];
+      if (d.status === 'completed') {
+        clearInterval(iv); hideLoader(); render(d.report);
+      } else if (d.status === 'failed') {
+        clearInterval(iv); hideLoader();
+        const btn = document.getElementById('btn-analyze');
+        if (btn) btn.disabled = false;
+        toast('Analysis failed: ' + (d.error || 'Unknown error'), 'err');
+      }
+    } catch(e) {
+      clearInterval(iv); hideLoader();
+      const btn = document.getElementById('btn-analyze');
+      if (btn) btn.disabled = false;
+      toast('Lost connection to server.', 'err');
+    }
+  }, 1500);
+}
+
+function render(r) {
+  reportData = r;
+  if (r?.run_id) lastRunId = r.run_id;
+  document.getElementById('page-input').style.display = 'none';
+  const pg = document.getElementById('page-report');
+  pg.style.display = 'block';
+  pg.style.visibility = 'visible';
+  pg.classList.add('on');
+  const header = document.querySelector('.report-header');
+  if (header) header.classList.add('loaded');
+  // Show report content, hide placeholder
+  document.getElementById('report-placeholder').style.display = 'none';
+  document.getElementById('report-content').style.display = 'block';
+  // Top bar repo
+  document.getElementById('tbar-repo').textContent = r.repo_name;
+
+  // Report header meta
+  s('rmeta-repo', r.repo_name);
+  s('rmeta-files', r.total_files_analyzed + ' files');
+  s('rmeta-loc', r.total_lines_of_code.toLocaleString() + ' LOC');
+  s('rmeta-time', new Date(r.analyzed_at).toLocaleString());
+  renderExecutiveSummary(r);
+
+  // Primary cards
+  s('vq', r.quality_score.value);   s('dq', r.quality_score.delta || '');
+  s('vs', r.security_risks.value);  s('ds', r.security_risks.delta || '');
+  s('vm', r.maintainability.value); s('dm', r.maintainability.status || 'Stable');
+  s('vd', r.estimated_tech_debt_hours.value); s('dd', r.estimated_tech_debt_hours.delta || '');
+
+  // Secondary stats
+  if (r.avg_function_length !== undefined) s('v-avgfn', r.avg_function_length + ' lines');
+  if (r.total_code_smells   !== undefined) s('v-smells', r.total_code_smells);
+  if (r.god_class_count     !== undefined) s('v-godclass', r.god_class_count);
+  if (r.dead_code_count     !== undefined) s('v-dead', r.dead_code_count);
+
+  // Dep vuln banner
+  const depBanner = document.getElementById('dep-banner');
+  if (r.vulnerable_dependencies > 0) {
+    depBanner.style.display = 'flex';
+    s('dep-title', `${r.vulnerable_dependencies} Vulnerable Dependenc${r.vulnerable_dependencies === 1 ? 'y' : 'ies'} Detected`);
+  } else {
+    depBanner.style.display = 'none';
+  }
+
+  // Commit + cache badge
+  const cb = document.getElementById('commit-badge');
+  if (cb) {
+    let badge = r.commit_sha ? `commit ${r.commit_sha}` : '';
+    if (r.cached) badge += ' · ⚡ cached';
+    cb.textContent = badge;
+  }
+
+  // Charts & sections
+  buildComplex(r.complexity_heatmap || []);
+  buildTrend(r.code_health_trend, r.quality_score.value);
+
+  s('vcyclo', r.code_health_trend.cyclomatic_complexity);
+  s('vdup',   r.code_health_trend.duplication_rate + '%');
+  s('vdoc',   r.code_health_trend.documentation_coverage + '%');
+
+  const ch = r.code_health_trend.commit_history || [];
+  s('cc-count', `Analyzing last ${ch.length || 6} commits`);
+
+  buildLang(r.language_breakdown || {});
+  buildInsights(r.actionable_insights || [], r.critical_issues_count || 0);
+  buildAiSuggestions(r.actionable_insights || []);
+  renderMLResults(r);
+  renderJSIssues(r);
+  renderCoverage(r);
+  renderGitIntelligence(r);
+  buildArch(r.architecture, r.module_graph);
+}
+
+function buildComplex(hm) {
+  const canvas = document.getElementById('cChart');
+  const ctx = canvas?.getContext('2d');
+  if (!ctx) return;
+  if (CC) CC.destroy();
+  if (!Array.isArray(hm) || !hm.length) {
+    CC = new Chart(ctx, {
+      type: 'bar',
+      data: { labels: ['No data'], datasets: [{ label: 'Score', data: [0], backgroundColor: 'rgba(108,99,255,.4)' }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { display: false }, y: { display: false } }
+      }
+    });
+    return;
+  }
+
+  const width = canvas.offsetWidth || 400;
+
+  // Enhanced gradient for complexity scores
+  const scoreGradient = ctx.createLinearGradient(0, 0, width, 0);
+  scoreGradient.addColorStop(0, 'rgba(108,99,255,0.9)');
+  scoreGradient.addColorStop(0.3, 'rgba(139,92,246,0.85)');
+  scoreGradient.addColorStop(0.7, 'rgba(56,189,248,0.8)');
+  scoreGradient.addColorStop(1, 'rgba(34,211,160,0.75)');
+
+  // Gradient for issues (red to orange)
+  const issuesGradient = ctx.createLinearGradient(0, 0, width, 0);
+  issuesGradient.addColorStop(0, 'rgba(255,77,106,0.8)');
+  issuesGradient.addColorStop(0.5, 'rgba(251,146,60,0.7)');
+  issuesGradient.addColorStop(1, 'rgba(251,191,36,0.6)');
+
+  const modules = hm.map(h => h.module || 'Unknown');
+  const scores = hm.map(h => Number(h.score || 0));
+  const issues = hm.map(h => Number(h.issues || 0));
+
+  CC = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: modules,
+      datasets: [
+        {
+          label: 'Complexity Score',
+          data: scores,
+          backgroundColor: scoreGradient,
+          borderColor: 'rgba(108,99,255,0.6)',
+          borderWidth: 1,
+          borderRadius: 6,
+          borderSkipped: false,
+          barThickness: 20,
+          categoryPercentage: 0.8,
+          barPercentage: 0.9,
+          hoverBackgroundColor: 'rgba(108,99,255,1)',
+          hoverBorderColor: 'rgba(108,99,255,0.8)',
+          hoverBorderWidth: 2,
+        },
+        {
+          label: 'Issues Count',
+          data: issues,
+          backgroundColor: issuesGradient,
+          borderColor: 'rgba(255,77,106,0.6)',
+          borderWidth: 1,
+          borderRadius: 6,
+          borderSkipped: false,
+          barThickness: 20,
+          categoryPercentage: 0.8,
+          barPercentage: 0.9,
+          hoverBackgroundColor: 'rgba(255,77,106,1)',
+          hoverBorderColor: 'rgba(255,77,106,0.8)',
+          hoverBorderWidth: 2,
+        }
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: {
+        duration: 1500,
+        easing: 'easeOutQuart',
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: true,
+          backgroundColor: 'rgba(12,17,24,0.95)',
+          borderColor: 'rgba(108,99,255,0.3)',
+          borderWidth: 1,
+          titleColor: '#ffffff',
+          bodyColor: '#c8d2ff',
+          titleFont: { family: 'Space Grotesk', size: 13, weight: '600' },
+          bodyFont: { family: 'IBM Plex Mono', size: 12 },
+          padding: 16,
+          cornerRadius: 12,
+          displayColors: false,
+          callbacks: {
+            title: (ctx) => ctx[0].label,
+            label: (ctx) => {
+              const value = ctx.parsed.x;
+              const label = ctx.dataset.label;
+              return `${label}: ${value}`;
+            }
+          }
+        }
+      },
+      layout: { padding: { top: 10, right: 15, bottom: 10, left: 15 } },
+      scales: {
+        x: {
+          grid: {
+            color: 'rgba(108,99,255,0.1)',
+            drawBorder: false,
+            lineWidth: 1
+          },
+          ticks: {
+            color: '#a6b0d6',
+            font: { family: 'IBM Plex Mono', size: 10, weight: '500' },
+            padding: 10,
+            callback: (value) => value % 1 === 0 ? value : ''
+          },
+          beginAtZero: true,
+        },
+        y: {
+          grid: { display: false, drawBorder: false },
+          ticks: {
+            color: '#c8d2ff',
+            font: { family: 'IBM Plex Mono', size: 11, weight: '500' },
+            padding: 12,
+            maxTicksLimit: 10
+          }
+        }
+      },
+      onHover: (event, activeElements) => {
+        event.native.target.style.cursor = activeElements.length > 0 ? 'pointer' : 'default';
+      }
+    }
+  });
+}
+
+function renderExecutiveSummary(r) {
+  const roadmap = document.getElementById('exec-roadmap');
+  const source = (r.repo_source || 'remote').toUpperCase() + ' REPO';
+  const critical = r.critical_issues_count || 0;
+  const depVulns = r.vulnerable_dependencies || 0;
+  const coverage = (r.test_coverage || {}).overall || 0;
+
+  s('exec-source', source);
+  s('exec-summary', r.executive_summary || 'DevTrace compiled a high-level engineering summary for this codebase.');
+  s(
+    'exec-risk',
+    critical > 0 || depVulns > 0
+      ? `${critical} critical issues and ${depVulns} vulnerable dependencies`
+      : 'No critical security blockers detected'
+  );
+  s(
+    'exec-focus',
+    critical > 0 ? 'Security remediation and AI fixes'
+      : coverage < 60 ? 'Coverage uplift on risky modules'
+      : 'Maintainability and architecture tuning'
+  );
+
+  roadmap.innerHTML = '';
+  (r.recommended_roadmap || []).forEach((step, idx) => {
+    const item = document.createElement('div');
+    item.style.cssText = 'display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)';
+    item.innerHTML = `
+      <div style="width:24px;height:24px;min-width:24px;border-radius:999px;background:var(--accent-lo);border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--accent)">${idx + 1}</div>
+      <div style="font-size:13px;line-height:1.7;color:var(--text2)">${esc(step)}</div>`;
+    roadmap.appendChild(item);
+  });
+  if (!roadmap.innerHTML) {
+    roadmap.innerHTML = '<div style="font-size:13px;color:var(--text2)">Run an analysis to generate a prioritized action plan.</div>';
+  }
+}
+
+function buildTrend(trend, baseScore) {
+  const canvas = document.getElementById('tChart');
+  const ctx = canvas?.getContext('2d');
+  if (!ctx) return;
+  if (TC) TC.destroy();
+  const history = Array.isArray(trend?.commit_history) ? trend.commit_history : [];
+  const labels = history.length
+    ? history.map(t => new Date(t.date || t.analyzed_at || Date.now()).toLocaleDateString())
+    : ['Now'];
+  const values = history.length
+    ? history.map(t => Number(t.files_changed ?? t.quality_score ?? 0))
+    : [parseFloat(baseScore) || 72];
+  const safeValues = values.map(v => Number.isFinite(v) ? v : 0);
+  const labelText = history.length && history[0].files_changed !== undefined
+    ? 'Files Changed' : 'Quality Score';
+  const minVal = history.length ? Math.min(...safeValues) : 0;
+  const maxVal = history.length ? Math.max(...safeValues) : Math.max(...safeValues, 10);
+
+  TC = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: labelText,
+        data: safeValues,
+        fill: true,
+        borderColor: '#8b5cf6',
+        backgroundColor: 'rgba(139,92,246,.24)',
+        borderWidth: 3,
+        tension: .4,
+        pointRadius: 4,
+        pointBackgroundColor: '#0f172a',
+        pointBorderColor: '#c4b5fd',
+        pointBorderWidth: 2,
+        pointHoverRadius: 6,
+        pointHoverBackgroundColor: '#fff',
+        pointHoverBorderColor: '#7c3aed',
+        pointHoverBorderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: true,
+          mode: 'index',
+          intersect: false,
+          backgroundColor: '#0c1118',
+          borderColor: '#212f4c',
+          borderWidth: 1,
+          titleColor: '#f8fafc',
+          bodyColor: '#c8d2ff',
+          titleFont: { family: 'IBM Plex Mono', size: 12, weight: '700' },
+          bodyFont: { family: 'IBM Plex Mono', size: 11 },
+          padding: 12,
+          cornerRadius: 10,
+          callbacks: {
+            label: ctx => `${ctx.dataset.label || 'Value'}: ${ctx.formattedValue}`
+          }
+        }
+      },
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { display: false, grid: { display: false, drawBorder: false } },
+        y: {
+          display: true,
+          min: Math.max(0, minVal - 10),
+          max: Math.min(100, maxVal + 10),
+          grid: { color: 'rgba(139,92,246,.08)', drawBorder: false },
+          ticks: { color: '#a6b0d6', font: { family: 'IBM Plex Mono', size: 10 } }
+        }
+      }
+    }
+  });
+}
+
+function buildLang(langs) {
+  const bar = document.getElementById('lbar');
+  const key = document.getElementById('lkey');
+  bar.innerHTML = ''; key.innerHTML = '';
+  Object.entries(langs).slice(0, 8).forEach(([lang, pct], i) => {
+    const c = LC[i % LC.length];
+    const seg = document.createElement('div');
+    seg.className = 'lb-seg';
+    seg.style.cssText = `flex:${pct};background:${c};`;
+    bar.appendChild(seg);
+    key.innerHTML += `<div class="lk-item"><div class="lk-dot" style="background:${c}"></div>${lang} ${pct}%</div>`;
+  });
+}
+
+function uniqueInsights(ins) {
+  const seen = new Set();
+  return (ins || []).filter(item => {
+    const key = [item.title, item.category, item.file_path, item.severity]
+      .map(v => String(v || '').trim())
+      .join('||');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function buildInsights(ins, crit) {
+  const unique = uniqueInsights(ins);
+  s('cpill', `${crit} critical item${crit !== 1 ? 's' : ''} found`);
+  const list = document.getElementById('ilist');
+  list.innerHTML = '';
+  if (!unique.length) {
+    list.innerHTML = '<div style="color:var(--text2);font-size:13px;text-align:center;padding:36px 0;font-family:var(--sans)">🎉 No issues found!</div>';
+    return;
+  }
+  unique.slice(0, 10).forEach((i, idx) => {
+    const d = document.createElement('div');
+    d.className = `icard s${i.severity}`;
+    d.style.animationDelay = `${.38 + idx * .04}s`;
+    d.innerHTML = `
+      <div class="itop">
+        <span class="sev ${i.severity}">${i.severity}</span>
+        <span class="cat-tag">${i.category}</span>
+        <span class="ichev">›</span>
+      </div>
+      <div class="ititle">${esc(i.title)}</div>
+      <div class="idesc">${esc(i.description)}</div>
+      <div class="ifoot">
+        <span>⌥ ${esc(i.file_path)}${i.line_number ? ':' + i.line_number : ''}</span>
+        ${i.ai_fix_available ? '<span class="aifix-badge">⚡ AI Fix Available</span>' : ''}
+      </div>
+      ${i.suggested_fix ? `
+      <div class="iex">
+        <div class="fix-label">Suggested Fix</div>
+        <div class="fix-code">${esc(i.suggested_fix)}</div>
+      </div>` : ''}`;
+    d.addEventListener('click', () => d.classList.toggle('open'));
+    list.appendChild(d);
+  });
+}
+
+function buildAiSuggestions(ins) {
+  const container = document.getElementById('ai-suggestions');
+  if (!container) return;
+  const suggestions = uniqueInsights(ins).filter(item => item.ai_fix_available).slice(0, 4);
+  if (!suggestions.length) {
+    container.innerHTML = '<div style="font-size:13px;color:var(--text2);line-height:1.7">No AI fix suggestions available yet. Run another analysis to surface new recommendations.</div>';
+    return;
+  }
+  container.innerHTML = suggestions.map(item => `
+    <div class="suggest-card">
+      <div class="suggest-card-title">${esc(item.title)}</div>
+      <div class="suggest-card-hint">${esc(item.category)} · ${item.severity || 'Info'}</div>
+      <div class="suggest-card-preview">${esc(item.suggested_fix || item.description || 'AI guidance available')}</div>
+    </div>`).join('');
+}
+
+function buildArch(arch, graph) {
+  s('archsum', arch.summary);
+  s('adomain', `Score: ${arch.domain_driven_score}%`);
+  s('acircs', arch.circular_dependencies.length
+    ? `${arch.circular_dependencies.length} detected`
+    : 'None detected ✓');
+  if (document.getElementById('acoupling')) s('acoupling', (arch.coupling_score || 0) + '% instability');
+  if (document.getElementById('acohesion')) s('acohesion', (arch.cohesion_score || 0) + '% cohesion');
+  drawGraph(graph);
+}
+
+function drawGraph(g) {
+  const canvas = document.getElementById('archc');
+  const W = canvas.offsetWidth || 340;
+  const H = canvas.offsetHeight || 180;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const nodes = (g.nodes || []).slice(0, 12);
+  if (!nodes.length) {
+    ctx.fillStyle = 'rgba(108,99,255,.2)';
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6c63ff'; ctx.font = '16px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('⬡', W / 2, H / 2);
+    return;
+  }
+
+  const cx = W / 2, cy = H / 2, r = Math.min(W, H) * .36, pos = {};
+  nodes.forEach((n, i) => {
+    const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+    pos[n.id] = { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+  });
+
+  // Draw edges
+  ctx.strokeStyle = 'rgba(108,99,255,.15)';
+  ctx.lineWidth = 1;
+  (g.edges || []).slice(0, 28).forEach(e => {
+    const sp = pos[e.source], tp = pos[e.target];
+    if (!sp || !tp) return;
+    ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+  });
+
+  // Draw nodes
+  nodes.forEach(n => {
+    const p = pos[n.id]; if (!p) return;
+    // Outer glow
+    ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(108,99,255,.1)'; ctx.fill();
+    // Inner dot
+    ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#6c63ff'; ctx.fill();
+    // Label
+    ctx.fillStyle = '#6b8099'; ctx.font = '8px IBM Plex Mono';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(n.label || n.id, p.x, p.y + 13);
+  });
+
+  // Center hub
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 18);
+  grad.addColorStop(0, 'rgba(108,99,255,.4)');
+  grad.addColorStop(1, 'rgba(108,99,255,.0)');
+  ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.fillStyle = '#6c63ff'; ctx.font = '13px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('⬡', cx, cy);
+}
+
+function applyFixes() {
+  if (!reportData) {
+    toast('Run an analysis first', 'err');
+    return;
+  }
+  const fixes = reportData.ai_fixes || [];
+  if (fixes.length === 0) {
+    toast('No AI fixes available yet', 'err');
+    return;
+  }
+  const summary = fixes.map(f => {
+    const fixText = f.suggested_fix || f.description || 'No suggested fix provided.';
+    return `File: ${f.file_path}\n${fixText}\n`;
+  }).join('\n---\n');
+  const b = new Blob([summary], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = `devtrace-fixes-${Date.now()}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  URL.revokeObjectURL(a.href);
+  a.remove();
+  toast('AI fixes downloaded', 'ok');
+}
+function showLoader(msg) {
+  document.body.classList.add('loading');
+  document.getElementById('lmsg').textContent = msg;
+  document.getElementById('pfill').style.width = '5%';
+  document.getElementById('loader').classList.add('on');
+}
+function hideLoader() {
+  document.body.classList.remove('loading');
+  document.getElementById('loader').classList.remove('on');
+}
+function toast(msg, type = 'err') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `on ${type}`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('on'), 5000);
+}
+function s(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+function esc(str) {
+  return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Tab switching ─────────────────────────────────────────────────
+function switchTab(tab) {
+  const tabs = ['report', 'history', 'input'];
+  tabs.forEach(t => {
+    const el = document.getElementById('tab-' + t) || document.getElementById('page-' + t);
+    if (el) el.style.display = 'none';
+  });
+  if (tab === 'input') {
+    document.getElementById('page-input').style.display = 'flex';
+    const page = document.getElementById('page-report');
+    page.style.display = 'none';
+    page.style.visibility = 'hidden';
+    page.classList.remove('on');
+  } else {
+    const page = document.getElementById('page-report');
+    page.style.display = 'block';
+    page.style.visibility = 'visible';
+    page.classList.add('on');
+    const target = document.getElementById('tab-' + tab);
+    if (target) target.style.display = 'block';
+  }
+  if (tab === 'history' && reportData?.repo_url) loadHistory(reportData.repo_url);
+}
+
+function newAnalysis() { switchTab('input'); document.getElementById('repo-input').value=''; document.getElementById('btn-analyze').disabled=false; }
+
+function updateSettingsAuth() {
+  const notLogged = document.getElementById('auth-not-logged');
+  const logged = document.getElementById('auth-logged');
+  if (!notLogged) return;
+  if (currentUser) {
+    notLogged.style.display = 'none';
+    logged.style.display = 'flex';
+    const av = document.getElementById('settings-avatar');
+    const un = document.getElementById('settings-username');
+    if (av && currentUser.avatar_url) av.src = currentUser.avatar_url;
+    if (un) un.textContent = currentUser.login || currentUser.name;
+  } else {
+    notLogged.style.display = 'flex';
+    logged.style.display = 'none';
+  }
+}
+
+// ── Override startAnalysis to use WebSocket ───────────────────────
+async function startAnalysis() {
+  const url = document.getElementById('repo-input')?.value.trim();
+  if (!url) { toast('Please enter a repository URL or local path.', 'err'); return; }
+  const btn = document.getElementById('btn-analyze');
+  if (btn) btn.disabled = true;
+  showLoader('Sending request...');
+  try {
+    const res = await fetch(`${API}/analyze`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      credentials: 'include',
+      body: JSON.stringify({ repo_url: url })
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed'); }
+    const d = await res.json();
+    // Try WebSocket first, fall back to polling
+    if (!connectWS(d.task_id)) {
+      poll(d.task_id);
+    }
+  } catch(e) {
+    hideLoader(); 
+    if (btn) btn.disabled = false;
+    toast(e.message.includes('fetch') ? 'Cannot connect. Make sure DevTrace backend is running on port 8000.' : e.message, 'err');
+  }
+}
+
+// ── Override render to save run_id and load history ──────────────
+const _origRender = render;
+render = function(r) {
+  _origRender(r);
+  // Store run_id if available
+  if (r?.run_id) lastRunId = r.run_id;
+  // Show report tab only after report is ready
+  if (typeof switchTab === 'function') switchTab('report');
+  // Load history in background
+  if (r?.repo_url && typeof loadHistory === 'function') loadHistory(r.repo_url);
+};
+
+
+// ════════════════════════════════════════════════════
+// ML ENGINE UI
+// ════════════════════════════════════════════════════
+
+function renderMLResults(r) {
+  const ms = r.ml_summary || {};
+  if (!ms || ms.search_index_functions === 0) return;
+
+  // Show panels
+  ['ml-summary-bar','ml-detail-panel','ml-search-panel','ml-models-bar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = id === 'ml-models-bar' ? 'flex' : 'grid';
+  });
+
+  // Summary cards
+  s('ml-clones', ms.clone_pairs_found || 0);
+  s('ml-bugs',   ms.high_bug_risk_functions || 0);
+  s('ml-types',  ms.missing_type_hints || 0);
+  s('ml-docs',   ms.docstrings_generated || 0);
+
+  // Bug risk list
+  const bugList = document.getElementById('ml-bug-list');
+  bugList.innerHTML = '';
+  (r.bug_risks || []).slice(0,6).forEach(b => {
+    const color = b.risk_level === 'HIGH' ? 'var(--red)' : b.risk_level === 'MEDIUM' ? 'var(--yellow)' : 'var(--blue)';
+    const bar_w = Math.round(b.risk_score) + '%';
+    bugList.innerHTML += `
+      <div style="background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:10px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-family:var(--mono);font-size:11px;font-weight:600">${esc(b.function_name)}()</span>
+          <span style="font-family:var(--mono);font-size:10px;color:${color};font-weight:700">${Math.round(b.risk_score)}/100</span>
+        </div>
+        <div style="height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:6px">
+          <div style="height:100%;width:${bar_w};background:${color};border-radius:2px;transition:width .6s ease"></div>
+        </div>
+        <div style="font-size:10px;color:var(--text3);font-family:var(--mono)">${esc((b.factors||[]).join(' · '))}</div>
+        <div style="font-size:10px;color:var(--text2);margin-top:3px">${esc(b.file_path)}</div>
+      </div>`;
+  });
+  if (!bugList.innerHTML) bugList.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:20px">No high-risk functions detected 🎉</div>';
+
+  // Clone pairs list
+  const cloneList = document.getElementById('ml-clone-list');
+  cloneList.innerHTML = '';
+  (r.clone_pairs || []).slice(0,5).forEach(c => {
+    const typeColor = c.clone_type === 'exact' ? 'var(--red)' : c.clone_type === 'renamed' ? 'var(--orange)' : 'var(--yellow)';
+    cloneList.innerHTML += `
+      <div style="background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:10px 12px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-family:var(--mono);font-size:9px;background:rgba(251,146,60,.1);color:${typeColor};border:1px solid rgba(251,146,60,.2);padding:2px 6px;border-radius:4px">${c.clone_type.toUpperCase()}</span>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text2)">${Math.round(c.similarity*100)}% similar</span>
+        </div>
+        <div style="font-family:var(--mono);font-size:11px;margin-bottom:2px">${esc(c.func_a)}() ↔ ${esc(c.func_b)}()</div>
+        <div style="font-size:10px;color:var(--text3)">${esc(c.file_a)}:${c.line_a} ↔ ${esc(c.file_b)}:${c.line_b}</div>
+      </div>`;
+  });
+  if (!cloneList.innerHTML) cloneList.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:20px">No semantic clones detected 🎉</div>';
+
+  // Generated docstrings
+  const docList = document.getElementById('ml-docstring-list');
+  docList.innerHTML = '';
+  (r.generated_docstrings || []).slice(0,5).forEach(d => {
+    const div = document.createElement('div');
+    div.style.cssText = 'background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer';
+    div.innerHTML = `
+      <div style="font-family:var(--mono);font-size:11px;font-weight:600;margin-bottom:4px">${esc(d.function_name)}() <span style="color:var(--text3);font-size:9px">→ ${esc(d.return_type)}</span></div>
+      <div style="font-size:10px;color:var(--text2)">${esc(d.file_path)}</div>
+      <div class="iex" style="display:none;margin-top:8px">
+        <div class="fix-code" style="font-size:10px">${esc(d.docstring)}</div>
+      </div>`;
+    div.addEventListener('click', () => {
+      const ex = div.querySelector('.iex');
+      ex.style.display = ex.style.display === 'none' ? 'block' : 'none';
+    });
+    docList.appendChild(div);
+  });
+  if (!docList.innerHTML) docList.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:20px">All functions are documented 🎉</div>';
+
+  // Models badge bar
+  const bar = document.getElementById('ml-models-bar');
+  (r.models_used || []).forEach(m => {
+    const span = document.createElement('span');
+    span.style.cssText = 'font-family:var(--mono);font-size:9px;background:var(--accent-lo);color:var(--accent);border:1px solid var(--accent-md);padding:3px 8px;border-radius:4px';
+    span.textContent = m;
+    bar.appendChild(span);
+  });
+}
+
+async function nlSearch() {
+  const q = document.getElementById('nl-search-input').value.trim();
+  if (!q) return;
+  const resultsDiv = document.getElementById('nl-results');
+  resultsDiv.innerHTML = '<div style="font-size:11px;color:var(--text2);font-family:var(--mono)">Searching...</div>';
+  try {
+    const res = await fetch(`${API}/search?q=${encodeURIComponent(q)}&top_k=6`);
+    const data = await res.json();
+    if (!data.results || !data.results.length) {
+      resultsDiv.innerHTML = '<div style="font-size:11px;color:var(--text2)">No matching functions found.</div>';
+      return;
+    }
+    resultsDiv.innerHTML = '';
+    data.results.forEach(r => {
+      const score_pct = Math.round(r.score * 100);
+      resultsDiv.innerHTML += `
+        <div style="background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:10px 12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <span style="font-family:var(--mono);font-size:11px;font-weight:600">${esc(r.function_name)}()</span>
+            <span style="font-family:var(--mono);font-size:9px;color:var(--accent)">${score_pct}% match</span>
+          </div>
+          <div style="font-size:10px;color:var(--text2);margin-bottom:4px">${esc(r.file_path)}:${r.line_number}</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text3);white-space:pre-wrap">${esc(r.preview)}</div>
+        </div>`;
+    });
+  } catch(e) {
+    resultsDiv.innerHTML = `<div style="font-size:11px;color:var(--red)">Search failed: ${e.message}</div>`;
+  }
+}
+
+
+// ════════════════════════════════════════════════════
+// JS/TS ISSUES
+// ════════════════════════════════════════════════════
+function renderJSIssues(r) {
+  const list = document.getElementById('js-issue-list');
+  if (!list) return;
+  const issues = r.js_issues || [];
+  if (!issues.length) {
+    list.innerHTML = '<div style="text-align:center;color:var(--text2);font-size:12px;padding:20px">No JS/TS issues found 🎉</div>';
+    return;
+  }
+  list.innerHTML = '';
+  issues.slice(0, 8).forEach(i => {
+    const c = i.severity === 'HIGH' ? 'var(--red)' : i.severity === 'MEDIUM' ? 'var(--yellow)' : 'var(--blue)';
+    const div = document.createElement('div');
+    div.className = 'js-issue';
+    div.innerHTML = `
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:6px">
+        <span class="sev ${i.severity}" style="font-size:9px">${i.severity}</span>
+        <span class="js-tag">${esc(i.rule_id||'')}</span>
+        <span style="margin-left:auto;font-size:10px;color:var(--text3);font-family:var(--mono)">${esc(i.file_path||'').split('/').pop()}:${i.line_number||0}</span>
+      </div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px">${esc(i.title||'')}</div>
+      ${i.fix ? `<div style="font-size:10px;color:var(--text2);margin-top:4px;display:none" class="js-fix">💡 ${esc(i.fix)}</div>` : ''}`;
+    div.addEventListener('click', () => {
+      const fx = div.querySelector('.js-fix');
+      if (fx) fx.style.display = fx.style.display === 'none' ? 'block' : 'none';
+    });
+    list.appendChild(div);
+  });
+}
+
+// ════════════════════════════════════════════════════
+// TEST COVERAGE
+// ════════════════════════════════════════════════════
+function renderCoverage(r) {
+  const tc = r.test_coverage || {};
+  if (!tc.total_source) return;
+  const overall = tc.overall || 0;
+  s('cov-overall', Math.round(overall) + '%');
+  s('cov-framework', tc.framework ? `Framework: ${tc.framework}` : 'Framework: unknown');
+  s('cov-tested',   tc.tested   || 0);
+  s('cov-untested', tc.untested || 0);
+  s('cov-tests',    tc.test_count || 0);
+
+  const modsEl = document.getElementById('cov-modules');
+  if (!modsEl) return;
+  modsEl.innerHTML = '';
+  (tc.uncovered_modules || []).slice(0,6).forEach(m => {
+    const riskColor = m.risk === 'HIGH' ? 'var(--red)' : m.risk === 'MEDIUM' ? 'var(--yellow)' : 'var(--blue)';
+    modsEl.innerHTML += `
+      <div class="cov-row">
+        <div class="cov-label" title="${esc(m.file)}">${esc(m.module)}</div>
+        <div class="cov-track"><div class="cov-fill" style="width:0%;background:${riskColor}" data-width="12"></div></div>
+        <div class="cov-pct" style="color:${riskColor}">0%</div>
+      </div>`;
+  });
+  // Animate bars
+  setTimeout(() => {
+    modsEl.querySelectorAll('.cov-fill').forEach(el => {
+      el.style.width = (el.dataset.width || '12') + '%';
+    });
+  }, 100);
+}
+
+// ════════════════════════════════════════════════════
+// GIT BLAME + HOTSPOTS
+// ════════════════════════════════════════════════════
+function renderGitIntelligence(r) {
+  // Author accountability
+  const authorEl = document.getElementById('author-list');
+  if (authorEl) {
+    const authors = r.author_stats || [];
+    if (!authors.length) {
+      authorEl.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:20px">No blame data available (requires git history)</div>';
+    } else {
+      authorEl.innerHTML = '';
+      authors.slice(0,6).forEach(a => {
+        const initials = (a.name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+        authorEl.innerHTML += `
+          <div class="author-row">
+            <div class="author-avatar">${esc(initials)}</div>
+            <div>
+              <div class="author-name">${esc(a.name||'Unknown')}</div>
+              <div class="author-stat">${esc(a.email||'')}</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0">
+              <div class="author-stat"><span class="author-high">${a.high_issues||0} HIGH</span> · ${a.total_issues||0} total</div>
+            </div>
+          </div>`;
+      });
+    }
+  }
+
+  // Hotspots
+  const hotEl = document.getElementById('hotspot-list');
+  if (hotEl) {
+    const hotspots = r.git_hotspots || [];
+    if (!hotspots.length) {
+      hotEl.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:20px">No churn data available</div>';
+    } else {
+      hotEl.innerHTML = '';
+      hotspots.slice(0,6).forEach(h => {
+        hotEl.innerHTML += `
+          <div class="hotspot-row">
+            <div class="hotspot-file" title="${esc(h.file)}">${esc(h.file||'').split('/').slice(-2).join('/')}</div>
+            <div class="hotspot-count">${h.commit_count||0} commits</div>
+            <div style="font-family:var(--mono);font-size:9px;color:var(--text3);margin-left:8px;flex-shrink:0">${h.unique_authors||1} author${(h.unique_authors||1)!==1?'s':''}</div>
+          </div>`;
+      });
+    }
+  }
+
+  // Incremental stats badge
+  const incBar = document.getElementById('inc-stats-bar');
+  if (incBar) {
+    const inc = r.incremental_stats || {};
+    if (inc.total_files) {
+      incBar.innerHTML = `
+        <span class="inc-badge">⚡ Incremental</span>
+        <span style="font-size:10px;color:var(--text2);font-family:var(--mono)">${inc.changed_files||inc.total_files} / ${inc.total_files} files scanned (${inc.scan_percent||100}%)</span>`;
+    }
+  }
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+async function checkBackendHealth() {
+  const statusEl = document.getElementById('backend-status');
+  if (!statusEl) return;
+
+  try {
+    const res = await fetch(`${API}/health`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    statusEl.textContent = 'Backend: OK';
+    statusEl.style.color = 'var(--green)';
+    statusEl.title = `Service healthy — ${data.timestamp}`;
+  } catch (err) {
+    statusEl.textContent = 'Backend: offline';
+    statusEl.style.color = 'var(--red)';
+    statusEl.title = err.message || err;
+    toast('Cannot connect. Make sure DevTrace backend is running on port 8000.', 'err');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Ensure only the input page is visible on first load
+  const inputPage = document.getElementById('page-input');
+  const reportPage = document.getElementById('page-report');
+  if (inputPage) inputPage.style.display = 'flex';
+  if (reportPage) {
+    reportPage.style.display = 'none';
+    reportPage.classList.remove('on');
+  }
+  checkBackendHealth();
+  checkAuth();
+  // Check if redirected back from OAuth
+  if (window.location.hash === '#logged-in') {
+    checkAuth().then(() => toast('Signed in with GitHub ✓', 'ok'));
+    history.replaceState(null, '', window.location.pathname);
+  }
+});
+
+// ════════════════════════════════════════════════════
+// PHASE 1 — History & Trends
+// ════════════════════════════════════════════════════
+
+async function loadHistory(repoUrl) {
+  if (!repoUrl) return;
+  const b64 = btoa(repoUrl).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+  try {
+    const res = await fetch(`${API}/history/${b64}`);
+    const data = await res.json();
+    renderHistory(data.runs || []);
+    loadTrend(b64);
+  } catch(e) { console.warn('History unavailable:', e); }
+}
+
+async function loadTrend(b64) {
+  try {
+    const res = await fetch(`${API}/history/${b64}/trend`);
+    const data = await res.json();
+    renderTrendChart(data.trend || []);
+  } catch(e) {}
+}
+
+function renderHistory(runs) {
+  const tbody = document.getElementById('hist-body');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  if (!runs.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text2);padding:24px">No previous runs yet</td></tr>';
+    return;
+  }
+  runs.forEach(r => {
+    const q = r.quality_score || 0;
+    const qColor = q >= 75 ? 'var(--green)' : q >= 50 ? 'var(--yellow)' : 'var(--red)';
+    const tr = document.createElement('tr');
+    tr.style.cssText = 'border-bottom:1px solid var(--line);cursor:pointer;';
+    tr.innerHTML = `
+      <td style="padding:10px 12px;font-family:var(--mono);font-size:11px;color:var(--text2)">${new Date(r.analyzed_at).toLocaleDateString()}</td>
+      <td style="padding:10px 12px;font-family:var(--mono);font-size:11px;color:var(--text3)">${(r.commit_sha||'—').slice(0,8)}</td>
+      <td style="padding:10px 12px;font-family:var(--sans);font-size:18px;font-weight:800;color:${qColor}">${Math.round(q)}</td>
+      <td style="padding:10px 12px;font-size:12px;color:var(--red)">${r.security_high||0} HIGH</td>
+      <td style="padding:10px 12px;font-family:var(--mono);font-size:11px;color:var(--yellow)">${r.tech_debt_hours||0}h</td>
+      <td style="padding:10px 12px"><button onclick="loadRun(${r.id})" class="tbtn" style="font-size:10px;padding:4px 10px">View →</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+let trendChart;
+function renderTrendChart(trend) {
+  const canvas = document.getElementById('trend-chart');
+  if (!canvas || !trend.length) return;
+  const ctx = canvas.getContext('2d');
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: trend.map(t => new Date(t.analyzed_at).toLocaleDateString()),
+      datasets: [
+        { label: 'Quality', data: trend.map(t => t.quality_score), borderColor: '#6c63ff', backgroundColor: 'rgba(108,99,255,.1)', fill: true, tension: .4, borderWidth: 2, pointRadius: 3 },
+        { label: 'Security Issues', data: trend.map(t => t.security_high), borderColor: '#ff4d6a', backgroundColor: 'transparent', tension: .4, borderWidth: 2, pointRadius: 3 },
+        { label: 'Doc Coverage', data: trend.map(t => t.doc_coverage), borderColor: '#22d3a0', backgroundColor: 'transparent', tension: .4, borderWidth: 1.5, borderDash: [4,4], pointRadius: 2 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#6b8099', font: { family: 'IBM Plex Mono', size: 10 }, boxWidth: 10 } },
+        tooltip: { backgroundColor: '#0c1118', borderColor: '#18263a', borderWidth: 1, titleColor: '#dde6f0', bodyColor: '#6b8099', padding: 10, cornerRadius: 8 }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(24,38,58,.5)' }, ticks: { color: '#6b8099', font: { family: 'IBM Plex Mono', size: 10 } } },
+        y: { grid: { color: 'rgba(24,38,58,.5)' }, ticks: { color: '#6b8099', font: { family: 'IBM Plex Mono', size: 10 } } }
+      }
+    }
+  });
+}
+
+async function loadRun(runId) {
+  try {
+    const res = await fetch(`${API}/runs/${runId}`);
+    const data = await res.json();
+    const report = data.full_report || data;
+    if (data.id) report.run_id = data.id;
+    render(report);
+    switchTab('report');
+  } catch(e) { toast('Failed to load run', 'err'); }
+}
+
+// ════════════════════════════════════════════════════
+// PHASE 3 — GitHub OAuth
+// ════════════════════════════════════════════════════
+
+let currentUser = null;
+
+async function checkAuth() {
+  try {
+    const res = await fetch(`${API}/auth/me`, { credentials: 'include' });
+    const data = await res.json();
+    currentUser = data.authenticated ? data.user : null;
+    updateAuthUI();
+  } catch(e) { currentUser = null; updateAuthUI(); }
+}
+
+function updateAuthUI() {
+  const loginBtn  = document.getElementById('btn-login');
+  const userArea  = document.getElementById('user-area');
+  const userAvatar = document.getElementById('user-avatar');
+  const userName  = document.getElementById('user-name');
+  if (!loginBtn) return;
+  if (currentUser) {
+    loginBtn.style.display = 'none';
+    if (userArea) userArea.style.display = 'flex';
+    if (userAvatar && currentUser.avatar_url) userAvatar.src = currentUser.avatar_url;
+    if (userName) userName.textContent = currentUser.login || currentUser.name;
+  } else {
+    loginBtn.style.display = 'flex';
+    if (userArea) userArea.style.display = 'none';
+  }
+}
+
+function loginWithGitHub() {
+  window.location.href = `${API}/auth/login`;
+}
+
+async function logout() {
+  await fetch(`${API}/auth/logout`, { method: 'POST', credentials: 'include' });
+  currentUser = null;
+  updateAuthUI();
+  toast('Signed out', 'ok');
+}
+
+// ════════════════════════════════════════════════════
+// PHASE 2 — WebSocket progress (replaces polling)
+// ════════════════════════════════════════════════════
+
+let ws;
+
+function connectWS(taskId) {
+  const wsUrl = (window.location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + window.location.host + '/api/v1';
+  try {
+    ws = new WebSocket(`${wsUrl}/ws/${taskId}`);
+    ws.onmessage = (e) => {
+      const d = JSON.parse(e.data);
+      const p = d.progress || 0;
+      document.getElementById('pfill').style.width = p + '%';
+      document.getElementById('lmsg').textContent = MSGS[Math.min(Math.floor(p / 13), MSGS.length - 1)];
+      if (d.status === 'completed') {
+        hideLoader();
+        render(d.report);
+        if (d.cached) toast('⚡ Loaded from cache', 'ok');
+      } else if (d.status === 'failed') {
+        hideLoader();
+        document.getElementById('btn-analyze').disabled = false;
+        toast('Analysis failed: ' + (d.error || 'Unknown error'), 'err');
+      }
+    };
+    ws.onerror = () => {
+      ws = null;
+      // Fall back to HTTP polling
+      poll(taskId);
+    };
+    return true;
+  } catch(e) {
+    return false;
+  }
+}
+
+// ════════════════════════════════════════════════════
+// PHASE 4 — Notifications settings
+// ════════════════════════════════════════════════════
+
+async function loadNotifSettings() {
+  try {
+    const res = await fetch(`${API}/notifications/settings`, { credentials: 'include' });
+    const d = await res.json();
+    const sw = document.getElementById('slack-webhook');
+    const tw = document.getElementById('teams-webhook');
+    if (sw) sw.value = d.slack_webhook || '';
+    if (tw) tw.value = d.teams_webhook || '';
+  } catch(e) {}
+}
+
+async function saveNotifSettings() {
+  const slack = document.getElementById('slack-webhook')?.value || '';
+  const teams = document.getElementById('teams-webhook')?.value || '';
+  try {
+    await fetch(`${API}/notifications/settings`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slack_webhook: slack, teams_webhook: teams, notify_high: true, notify_complete: true })
+    });
+    toast('Notification settings saved', 'ok');
+  } catch(e) { toast('Failed to save settings', 'err'); }
+}
+
+async function testNotification(platform) {
+  try {
+    const res = await fetch(`${API}/notifications/test`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform })
+    });
+    const d = await res.json();
+    toast(d.message || (d.ok ? 'Test sent!' : 'Failed'), d.ok ? 'ok' : 'err');
+  } catch(e) { toast('Failed to send test', 'err'); }
+}
+
+// ════════════════════════════════════════════════════
+// PHASE 5 — Export & Reports
+// ════════════════════════════════════════════════════
+
+lastRunId = null;
+
+async function downloadFile(url, defaultFilename) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Export failed');
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = defaultFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+async function exportPDF() {
+  if (!reportData) {
+    toast('Run an analysis first', 'err');
+    return;
+  }
+  const runId = reportData.run_id || lastRunId;
+  const repo = reportData?.repo_name?.replace(/[\/\s]+/g, '-') || 'devtrace';
+  if (runId) {
+    try {
+      await downloadFile(`${API}/export/${runId}/pdf`, `devtrace-${repo}.pdf`);
+      toast('PDF report downloaded', 'ok');
+      return;
+    } catch (e) {
+      console.warn('Server PDF export failed, falling back to HTML download.', e);
+      toast('Server PDF export unavailable, downloading as HTML instead', 'ok');
+    }
+  }
+  const htmlContent = generateHTMLReport(reportData);
+  const b = new Blob([htmlContent], {type: 'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = `devtrace-${repo}.html`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast('HTML report downloaded as fallback', 'ok');
+}
+
+async function exportHTML() {
+  if (!reportData) {
+    toast('Run an analysis first', 'err');
+    return;
+  }
+  const runId = reportData.run_id || lastRunId;
+  const repo = reportData?.repo_name?.replace(/[\/\s]+/g, '-') || 'devtrace';
+  if (runId) {
+    try {
+      await downloadFile(`${API}/export/${runId}/html`, `devtrace-${repo}.html`);
+      toast('HTML report downloaded', 'ok');
+      return;
+    } catch (e) {
+      console.warn('Server HTML export failed, falling back to client-side export.', e);
+      toast('Server HTML export unavailable, using local report', 'ok');
+    }
+  }
+  const htmlContent = generateHTMLReport(reportData);
+  const b = new Blob([htmlContent], {type: 'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = `devtrace-${repo}.html`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast('HTML report downloaded', 'ok');
+}
+
+function generateHTMLReport(report) {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>DevTrace Report - ${report.repo_name || 'Report'}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0a0e15; color: #e0e6ed; line-height: 1.6; margin: 0; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { color: #6c63ff; border-bottom: 2px solid #6c63ff; padding-bottom: 10px; }
+    h2 { color: #38bdf8; margin-top: 30px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin: 20px 0; }
+    .metric-card { background: #141820; border: 1px solid #1f2937; padding: 15px; border-radius: 8px; }
+    .metric-value { font-size: 2em; font-weight: bold; color: #6c63ff; }
+    .metric-label { font-size: 0.9em; color: #a0aec0; }
+    table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #1f2937; }
+    th { background: #1f2937; color: #cbd5e0; font-weight: 600; }
+    .section { margin: 30px 0; background: #141820; padding: 20px; border-radius: 8px; border: 1px solid #1f2937; }
+    .high { color: #ff4d6a; }
+    .medium { color: #fbbf24; }
+    .low { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>DevTrace Analysis Report</h1>
+    <p><strong>Repository:</strong> ${report.repo_name || 'N/A'}</p>
+    <p><strong>Analyzed:</strong> ${report.analyzed_at || new Date().toLocaleString()}</p>
+    <p><strong>Total Files:</strong> ${report.total_files_analyzed || 0}</p>
+    
+    <div class="section">
+      <h2>Key Metrics</h2>
+      <div class="metrics">
+        <div class="metric-card">
+          <div class="metric-value">${report.quality_score?.value || 0}</div>
+          <div class="metric-label">Quality Score</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">${report.security_risks?.value || 0}</div>
+          <div class="metric-label">Security Risks</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">${report.maintainability?.value || 0}</div>
+          <div class="metric-label">Maintainability</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">${report.estimated_tech_debt_hours?.value || 0}h</div>
+          <div class="metric-label">Tech Debt</div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="section">
+      <h2>Code Statistics</h2>
+      <table>
+        <tr><th>Metric</th><th>Value</th></tr>
+        <tr><td>Lines of Code</td><td>${(report.total_lines_of_code || 0).toLocaleString()}</td></tr>
+        <tr><td>Code Smells</td><td>${report.total_code_smells || 0}</td></tr>
+        <tr><td>God Classes</td><td>${report.god_class_count || 0}</td></tr>
+        <tr><td>Dead Code</td><td>${report.dead_code_count || 0}</td></tr>
+      </table>
+    </div>
+    
+    <footer style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #1f2937; color: #718096; font-size: 0.9em;">
+      <p>Generated by DevTrace • ${new Date().toLocaleString()}</p>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
+
+// Override exportJSON to use DB-backed run
+async function exportJSON() {
+  if (!reportData) {
+    toast('Run an analysis first', 'err');
+    return;
+  }
+  const runId = reportData.run_id || lastRunId;
+  const repo = reportData?.repo_name?.replace(/[\/\s]+/g, '-') || 'devtrace';
+  if (runId) {
+    try {
+      await downloadFile(`${API}/export/${runId}/json`, `devtrace-${repo}.json`);
+      toast('JSON report downloaded', 'ok');
+      return;
+    } catch (e) {
+      console.warn('Server JSON export failed, falling back to local save.', e);
+      toast('Server JSON export unavailable, saving local copy', 'ok');
+    }
+  }
+  const b = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = `devtrace-${repo}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+</script>
+</body>
+</html>

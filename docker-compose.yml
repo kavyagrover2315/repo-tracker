@@ -1,0 +1,26 @@
+version: "3.9"
+
+services:
+  devtrace:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app/app
+      - devtrace_data:/data
+    environment:
+      - APP_ENV=production
+      # Uncomment and fill:
+      # - GITHUB_CLIENT_ID=your_client_id
+      # - GITHUB_CLIENT_SECRET=your_client_secret
+      # - ANTHROPIC_API_KEY=your_key
+      # - SLACK_WEBHOOK_URL=https://hooks.slack.com/...
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  devtrace_data:
